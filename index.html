@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <title>České akcie – kalkulačka portfolia</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    body { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; margin:0; padding:20px; background:#f5f6fa; }
+    h1 { font-size:1.4rem; margin-bottom:10px; }
+    .card { background:#fff; border-radius:10px; padding:15px; box-shadow:0 2px 6px rgba(0,0,0,.1); margin-bottom:15px; }
+    label { display:block; margin-top:8px; font-size:.9rem; }
+    input { width:100%; padding:6px 8px; margin-top:3px; border-radius:6px; border:1px solid #ccc; font-size:.9rem; }
+    button { margin-top:10px; padding:8px 14px; border-radius:6px; border:none; background:#2c82c9; color:#fff; font-weight:600; cursor:pointer; }
+    button:hover { background:#1e6aa6; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.85rem; }
+    th, td { border-bottom:1px solid #ddd; padding:6px 4px; text-align:left; }
+    th { background:#f0f2f5; }
+    .right { text-align:right; }
+    .green { color:#27ae60; }
+    .red { color:#c0392b; }
+    .small { font-size:.8rem; color:#777; }
+  </style>
+</head>
+<body>
+  <h1>České akcie – online cena a výnos portfolia</h1>
+
+  <div class="card">
+    <h2>Přidat pozici</h2>
+    <label>
+      Ticker (např. CEZ.PR nebo BAACEZ)
+      <input id="ticker" placeholder="např. CEZ.PR" />
+    </label>
+    <label>
+      Počet kusů
+      <input id="shares" type="number" step="1" min="0" />
+    </label>
+    <label>
+      Nákupní cena za kus (Kč)
+      <input id="buyPrice" type="number" step="0.01" min="0" />
+    </label>
+    <button onclick="addPosition()">Přidat / přepočítat</button>
+    <div class="small">
+      Pozn.: online cenu bereme z demo funkce – v reálu zde bude volání burzovního API s českými akciemi.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Portfolio</h2>
+    <table id="positionsTable">
+      <thead>
+        <tr>
+          <th>Ticker</th>
+          <th class="right">Kusy</th>
+          <th class="right">Nákup (Kč)</th>
+          <th class="right">Aktuální cena (Kč)</th>
+          <th class="right">Hodnota (Kč)</th>
+          <th class="right">Zisk / ztráta</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div id="summary" style="margin-top:10px; font-size:.9rem;"></div>
+  </div>
+
+  <script>
+    // Jednoduché portfolio v paměti
+    const portfolio = {}; // ticker -> { shares, buyPrice, currentPrice }
+
+    async function addPosition() {
+      const ticker = document.getElementById('ticker').value.trim().toUpperCase();
+      const shares = parseFloat(document.getElementById('shares').value);
+      const buyPrice = parseFloat(document.getElementById('buyPrice').value);
+
+      if (!ticker || !shares || !buyPrice) {
+        alert('Vyplň ticker, počet kusů i nákupní cenu.');
+        return;
+      }
+
+      const currentPrice = await fetchCurrentPrice(ticker);
+      if (!currentPrice) {
+        alert('Nepodařilo se získat cenu pro ' + ticker);
+        return;
+      }
+
+      portfolio[ticker] = { shares, buyPrice, currentPrice };
+      renderTable();
+    }
+
+    // TODO: Tady vyměň za reálné API s českými akciemi (Alpha Vantage, Marketstack, apod.)
+    // Pro demo generujeme náhodnou cenu okolo 100–150 Kč.
+    async function fetchCurrentPrice(ticker) {
+      // Sem patří např.:
+      // const resp = await fetch(`TVE_API_URL?ticker=${ticker}&apikey=TVUJ_KLIC`);
+      // const data = await resp.json();
+      // return data.price;
+      // DEMO:
+      const base = 100 + Math.random() * 50;
+      return Math.round(base * 100) / 100;
+    }
+
+    function renderTable() {
+      const tbody = document.querySelector('#positionsTable tbody');
+      tbody.innerHTML = '';
+
+      let totalInvested = 0;
+      let totalCurrent = 0;
+
+      Object.entries(portfolio).forEach(([ticker, pos]) => {
+        const invested = pos.shares * pos.buyPrice;
+        const currentValue = pos.shares * pos.currentPrice;
+        const pnl = currentValue - invested;
+        const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
+
+        totalInvested += invested;
+        totalCurrent += currentValue;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${ticker}</td>
+          <td class="right">${pos.shares}</td>
+          <td class="right">${pos.buyPrice.toFixed(2)}</td>
+          <td class="right">${pos.currentPrice.toFixed(2)}</td>
+          <td class="right">${currentValue.toFixed(2)}</td>
+          <td class="right ${pnl >= 0 ? 'green' : 'red'}">
+            ${pnl.toFixed(2)} Kč (${pnlPct.toFixed(2)} %)
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const totalPnl = totalCurrent - totalInvested;
+      const totalPnlPct = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
+
+      const summary = document.getElementById('summary');
+      summary.innerHTML = `
+        Investováno: <strong>${totalInvested.toFixed(2)} Kč</strong><br/>
+        Aktuální hodnota portfolia: <strong>${totalCurrent.toFixed(2)} Kč</strong><br/>
+        Celkový výnos portfolia:
+        <strong class="${totalPnl >= 0 ? 'green' : 'red'}">
+          ${totalPnl.toFixed(2)} Kč (${totalPnlPct.toFixed(2)} %)
+        </strong>
+      `;
+    }
+  </script>
+</body>
+</html>
